@@ -1,0 +1,2313 @@
+<!DOCTYPE html>
+<html lang="fa" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LineBot Pro — 3D Simulator v3.0</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&family=Vazirmatn:wght@300;400;600;700&display=swap');
+
+:root {
+    --bg: #050810;
+    --panel: rgba(8,14,28,0.95);
+    --border: rgba(0,200,255,0.18);
+    --cyan: #00d4ff;
+    --green: #00ff88;
+    --orange: #ff6b00;
+    --red: #ff2255;
+    --purple: #aa44ff;
+    --text: #c8e0f0;
+    --dim: #4a6880;
+    --glow: 0 0 12px rgba(0,212,255,0.5);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', 'Vazirmatn', sans-serif;
+    font-size: 13px;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+}
+
+body.rtl { direction: rtl; font-family: 'Vazirmatn', sans-serif; }
+
+/* ── WELCOME SCREEN ── */
+#welcome-overlay {
+    position: fixed; inset: 0;
+    z-index: 9999;
+    background: radial-gradient(ellipse at center, #0a1628 0%, #020408 70%);
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity 0.8s ease, visibility 0.8s ease;
+}
+#welcome-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+.welcome-card {
+    text-align: center;
+    padding: 50px 60px;
+    background: linear-gradient(145deg, rgba(8,14,28,0.98), rgba(5,10,22,0.98));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 0 60px rgba(0,212,255,0.15), 0 0 120px rgba(170,68,255,0.08);
+    max-width: 520px;
+    position: relative;
+    overflow: hidden;
+}
+.welcome-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), var(--purple), var(--cyan), transparent);
+}
+.welcome-logo {
+    width: 80px; height: 80px;
+    margin: 0 auto 24px;
+    background: conic-gradient(var(--cyan), var(--purple), var(--cyan));
+    border-radius: 18px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+    animation: spin-glow 8s linear infinite;
+    box-shadow: 0 0 30px rgba(0,212,255,0.4);
+}
+@keyframes spin-glow { 0%{filter:hue-rotate(0deg)} 100%{filter:hue-rotate(360deg)} }
+.welcome-title {
+    font-size: 28px; font-weight: 700; color: #fff;
+    margin-bottom: 8px; letter-spacing: 1px;
+}
+.welcome-subtitle {
+    font-size: 13px; color: var(--dim); margin-bottom: 28px;
+    letter-spacing: 3px; text-transform: uppercase;
+}
+.welcome-msg {
+    font-size: 16px; color: var(--text);
+    margin-bottom: 12px; line-height: 1.7;
+}
+.welcome-univ {
+    font-size: 13px; color: var(--cyan);
+    margin-bottom: 32px; padding: 12px 20px;
+    background: rgba(0,212,255,0.06);
+    border-radius: 8px;
+    border: 1px solid rgba(0,212,255,0.15);
+}
+.welcome-btn {
+    padding: 14px 48px;
+    font-size: 15px; font-weight: 600;
+    font-family: 'Exo 2', sans-serif;
+    border: none; border-radius: 10px;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--cyan), #0088cc);
+    color: #000;
+    letter-spacing: 2px;
+    transition: all .3s;
+    box-shadow: 0 0 25px rgba(0,212,255,0.4);
+}
+.welcome-btn:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 0 40px rgba(0,212,255,0.6);
+}
+.welcome-particles {
+    position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+}
+.welcome-particle {
+    position: absolute; width: 3px; height: 3px;
+    background: var(--cyan); border-radius: 50%;
+    opacity: 0.4; animation: float-up 8s infinite;
+}
+@keyframes float-up {
+    0% { transform: translateY(100vh) scale(0); opacity: 0; }
+    20% { opacity: 0.5; }
+    100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+}
+
+/* ── LAYOUT ── */
+#app { display:flex; height:100vh; width:100vw; }
+
+#sidebar-left {
+    width: 230px; min-width: 230px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    z-index: 10; overflow-y: auto;
+}
+
+#viewport-container {
+    flex: 1; position: relative;
+    background: #020408; overflow: hidden;
+}
+
+#sidebar-right {
+    width: 260px; min-width: 260px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    z-index: 10; overflow-y: auto;
+}
+
+canvas#sim { width:100%!important; height:100%!important; display:block; }
+
+/* ── HEADER / LOGO ── */
+.logo-bar {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, rgba(0,212,255,0.08), transparent);
+}
+.logo-icon {
+    width:28px; height:28px;
+    background: conic-gradient(var(--cyan), var(--purple), var(--cyan));
+    border-radius: 6px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; box-shadow: var(--glow);
+    animation: spin-glow 8s linear infinite;
+}
+.logo-text { font-weight:700; font-size:14px; color:#fff; letter-spacing:1px; }
+.logo-sub { font-size:9px; color:var(--dim); letter-spacing:2px; }
+
+/* ── LANGUAGE TOGGLE ── */
+.lang-bar {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px;
+}
+.lang-btn {
+    flex: 1; padding: 5px 8px;
+    border: 1px solid var(--border);
+    background: rgba(0,0,0,0.3);
+    color: var(--dim); font-size: 11px;
+    cursor: pointer; border-radius: 4px;
+    transition: all .15s; text-align: center;
+    font-family: 'Exo 2', sans-serif;
+}
+.lang-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+.lang-btn.active {
+    background: rgba(0,212,255,0.15);
+    border-color: var(--cyan); color: var(--cyan);
+    box-shadow: var(--glow);
+}
+
+/* ── PANELS ── */
+.panel-section {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+}
+.panel-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; color: var(--cyan);
+    letter-spacing: 2px; text-transform: uppercase;
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+}
+.panel-title::before {
+    content:''; width:3px; height:10px;
+    background: var(--cyan); box-shadow: var(--glow); border-radius:2px;
+}
+
+/* ── CONTROLS ── */
+.ctrl-row {
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 6px;
+}
+.ctrl-label { color: var(--dim); font-size:11px; }
+.ctrl-val {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--cyan); font-size:11px; min-width:32px; text-align:right;
+}
+
+input[type=range] {
+    -webkit-appearance:none; width:100%; height:4px;
+    background: rgba(0,212,255,0.15); border-radius:2px;
+    margin: 3px 0 8px; outline:none;
+}
+input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance:none; width:12px; height:12px;
+    background: var(--cyan); border-radius:50%; cursor:pointer;
+    box-shadow: 0 0 6px var(--cyan);
+}
+
+/* ── BUTTONS ── */
+.btn-row { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+.btn {
+    flex:1; padding: 6px 8px;
+    border: 1px solid var(--border);
+    background: rgba(0,212,255,0.06);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size:10px; cursor:pointer; border-radius:4px;
+    letter-spacing:1px; transition: all .15s;
+    text-align:center; min-width:50px;
+}
+.btn:hover {
+    background: rgba(0,212,255,0.15);
+    border-color: var(--cyan); color: var(--cyan); box-shadow: var(--glow);
+}
+.btn.active {
+    background: rgba(0,212,255,0.2);
+    border-color: var(--cyan); color: var(--cyan); box-shadow: var(--glow);
+}
+.btn.green { border-color: rgba(0,255,136,0.3); }
+.btn.green:hover, .btn.green.active {
+    background: rgba(0,255,136,0.15); border-color: var(--green);
+    color: var(--green); box-shadow: 0 0 12px rgba(0,255,136,0.4);
+}
+.btn.red { border-color: rgba(255,34,85,0.3); }
+.btn.red:hover, .btn.red.active {
+    background: rgba(255,34,85,0.15); border-color: var(--red);
+    color: var(--red); box-shadow: 0 0 12px rgba(255,34,85,0.4);
+}
+.btn.orange { border-color: rgba(255,107,0,0.3); }
+.btn.orange:hover, .btn.orange.active {
+    background: rgba(255,107,0,0.15); border-color: var(--orange);
+    color: var(--orange); box-shadow: 0 0 12px rgba(255,107,0,0.4);
+}
+.btn.purple { border-color: rgba(170,68,255,0.3); }
+.btn.purple:hover, .btn.purple.active {
+    background: rgba(170,68,255,0.15); border-color: var(--purple);
+    color: var(--purple); box-shadow: 0 0 12px rgba(170,68,255,0.4);
+}
+
+/* ── SENSOR DISPLAY ── */
+#sensor-display {
+    display: flex; gap: 4px; justify-content: center;
+    padding: 8px 0; flex-wrap: wrap;
+}
+.sensor-dot {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid rgba(0,212,255,0.3);
+    background: rgba(0,212,255,0.05);
+    transition: all 0.08s;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-family: 'Share Tech Mono', monospace;
+    color: var(--dim); position: relative;
+}
+.sensor-dot.active {
+    background: var(--cyan); border-color: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan); color: #000;
+}
+
+/* ── TELEMETRY ── */
+.telem-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 4px 0; border-bottom: 1px solid rgba(0,212,255,0.06);
+}
+.telem-key { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--dim); }
+.telem-val { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--cyan); }
+
+/* ── PID ── */
+.pid-row { margin-bottom:10px; }
+.pid-label {
+    display:flex; justify-content:space-between;
+    font-family:'Share Tech Mono',monospace; font-size:11px; margin-bottom:3px;
+}
+.pid-k { color: var(--purple); }
+.pid-v { color: var(--green); }
+
+/* ── CHARTS ── */
+.mini-chart-wrap {
+    background: rgba(0,0,0,0.4); border: 1px solid var(--border);
+    border-radius:4px; margin-bottom:8px; padding:4px; position:relative;
+}
+.mini-chart-title {
+    font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--dim); margin-bottom:3px;
+}
+canvas.mini-chart { width:100%!important; height:50px!important; display:block; }
+
+/* ─── ARDUINO IDE ─── */
+.arduino-editor {
+    width:100%; height:200px; background:#03060d; color:#00ff88;
+    border:1px solid rgba(0,212,255,0.2); padding:10px;
+    resize:none; font-family:'Share Tech Mono','Courier New',monospace;
+    font-size:11px; border-radius:6px; outline:none;
+    line-height: 1.5; tab-size: 4;
+}
+.arduino-editor:focus { border-color: var(--cyan); box-shadow: 0 0 8px rgba(0,212,255,0.2); }
+.compile-status {
+    margin-top:6px; font-size:10px; font-family:'Share Tech Mono',monospace;
+    padding: 4px 8px; border-radius: 4px; background: rgba(0,0,0,0.3);
+}
+.compile-ok { color: #00ff88; }
+.compile-err { color: #ff2255; }
+.compile-warn { color: #ffaa00; }
+
+.code-template-btn {
+    font-size: 9px; padding: 3px 6px; margin: 2px;
+    border: 1px solid rgba(0,255,136,0.3); background: rgba(0,255,136,0.05);
+    color: var(--green); cursor: pointer; border-radius: 3px;
+    transition: all .15s; font-family: 'Share Tech Mono', monospace;
+}
+.code-template-btn:hover {
+    background: rgba(0,255,136,0.15); border-color: var(--green);
+}
+
+/* ─── CONSOLE OUTPUT ─── */
+.console-output {
+    width:100%; height:90px; background:#020408; color:#00d4ff;
+    border:1px solid rgba(0,212,255,0.15); padding:8px;
+    resize:none; font-family:'Share Tech Mono',monospace;
+    font-size:10px; border-radius:4px; outline:none;
+    overflow-y:auto; line-height: 1.4;
+}
+
+/* ─── KEYBOARD SHORTCUTS ─── */
+.shortcuts-panel {
+    font-size: 9px; color: var(--dim);
+    font-family: 'Share Tech Mono', monospace;
+}
+.shortcut-row {
+    display: flex; justify-content: space-between;
+    padding: 2px 0; border-bottom: 1px solid rgba(0,212,255,0.04);
+}
+.shortcut-key {
+    color: var(--purple); background: rgba(170,68,255,0.1);
+    padding: 1px 5px; border-radius: 3px; font-size: 9px;
+}
+
+/* ─── VIEWPORT OVERLAYS ─── */
+#top-bar {
+    position:absolute; top:0; left:0; right:0; height:40px;
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 0 14px;
+    background: linear-gradient(180deg, rgba(5,8,16,0.95) 0%, transparent 100%);
+    z-index:5; pointer-events:none;
+}
+#top-bar-left { display:flex; gap:12px; align-items:center; pointer-events:all; }
+#fps-display { font-family:'Share Tech Mono',monospace; font-size:11px; color: var(--green); }
+.status-pill {
+    padding:3px 8px; border-radius:10px; border: 1px solid;
+    font-family:'Share Tech Mono',monospace; font-size:9px; letter-spacing:1px;
+}
+.pill-running { color:var(--green); border-color:rgba(0,255,136,0.4); background:rgba(0,255,136,0.08); }
+.pill-paused { color:var(--orange); border-color:rgba(255,107,0,0.4); background:rgba(255,107,0,0.08); }
+.pill-stopped { color:var(--red); border-color:rgba(255,34,85,0.4); background:rgba(255,34,85,0.08); }
+
+#bottom-bar {
+    position:absolute; bottom:0; left:0; right:0; height:38px;
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 0 14px;
+    background: linear-gradient(0deg, rgba(5,8,16,0.95) 0%, transparent 100%);
+    z-index:5;
+}
+
+/* ─── CREATOR CREDIT ─── */
+.creator-credit {
+    display: flex; flex-direction: column; gap: 1px;
+    font-size: 9px; color: var(--dim);
+    font-family: 'Vazirmatn', 'Exo 2', sans-serif;
+}
+.creator-name { color: var(--cyan); font-weight: 600; }
+.creator-id { color: var(--purple); font-family: 'Share Tech Mono', monospace; }
+
+/* ─── TRACK BUTTONS ─── */
+.track-btn {
+    padding: 5px 10px; border: 1px solid var(--border);
+    background: rgba(0,0,0,0.4); color: var(--dim);
+    font-family: 'Share Tech Mono',monospace; font-size:9px;
+    cursor:pointer; border-radius:3px; letter-spacing:1px; transition:all .15s;
+}
+.track-btn:hover, .track-btn.active {
+    border-color: var(--purple); color: var(--purple);
+    background: rgba(170,68,255,0.1);
+}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:rgba(0,212,255,0.2); border-radius:2px; }
+
+/* ─── GRID OVERLAY ─── */
+#grid-overlay {
+    position:absolute; inset:0; pointer-events:none; z-index:1;
+    background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+}
+
+/* ─── SCAN LINE ─── */
+#scan-line {
+    position:absolute; left:0; right:0; height:2px;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,0.15), transparent);
+    animation: scan 4s linear infinite; pointer-events:none; z-index:2;
+}
+@keyframes scan { from{top:0} to{top:100%} }
+
+/* ─── CORNER DECORATIONS ─── */
+.corner-dec {
+    position:absolute; width:20px; height:20px;
+    border-color: rgba(0,212,255,0.4); border-style: solid;
+    z-index:6; pointer-events:none;
+}
+.corner-tl { top:44px; left:4px; border-width:2px 0 0 2px; }
+.corner-tr { top:44px; right:4px; border-width:2px 2px 0 0; }
+.corner-bl { bottom:42px; left:4px; border-width:0 0 2px 2px; }
+.corner-br { bottom:42px; right:4px; border-width:0 2px 2px 0; }
+
+/* ─── ERROR MSG ─── */
+#error-msg {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    color:var(--red); font-family:'Share Tech Mono',monospace;
+    text-align:center; display:none; z-index:20;
+    padding:20px; background:rgba(0,0,0,0.85);
+    border:1px solid var(--red); border-radius:8px;
+}
+
+/* ─── PROGRESS BAR ─── */
+.bar-wrap {
+    background: rgba(0,0,0,0.4); border-radius:2px; height:5px; overflow:hidden; margin-bottom:6px;
+}
+.bar-fill { height:100%; border-radius:2px; transition: width .1s; }
+.bar-cyan { background: linear-gradient(90deg,var(--cyan),#0088bb); box-shadow:0 0 4px var(--cyan); }
+.bar-green { background: linear-gradient(90deg,var(--green),#008844); box-shadow:0 0 4px var(--green); }
+.bar-orange { background: linear-gradient(90deg,var(--orange),#aa4400); box-shadow:0 0 4px var(--orange); }
+.bar-red { background: linear-gradient(90deg,var(--red),#aa0022); }
+
+/* ─── MOBILE ─── */
+@media(max-width:768px) {
+    #sidebar-left { display:none; }
+    #sidebar-right { width:200px; min-width:200px; }
+}
+@media(max-width:500px) {
+    #sidebar-right { display:none; }
+}
+</style>
+  <script data-arena-recording="true">(function(){
+"use strict";
+var SK="__arena_rec",RRWEB_CDN="https://cdn.jsdelivr.net/npm/rrweb@2.0.0-alpha.4/dist/rrweb.min.js";
+var MAX_RECORDING_MS=600000,MAX_RRWEB_EVENTS=30000,MAX_INTERACTIONS=5000,MAX_CURSOR_POINTS=10000,recStopped=false;
+var stored=null;try{var raw=sessionStorage.getItem(SK);if(raw)stored=JSON.parse(raw);}catch(ex){}
+var meta=stored?stored.m||null:null,rrwebEvents=stored?stored.r||[]:[],rrwebStarted=false,startTime=stored?stored.st||Date.now():Date.now();
+var interactions=stored?stored.i||[]:[],cursorPath=stored?stored.c||[]:[],lastCursorSample=0,lastScrollSample=0;
+var pageHeight=document.documentElement.scrollHeight;
+var viewport={width:window.innerWidth,height:window.innerHeight};
+function isCapped(){if(recStopped)return true;if(Date.now()-startTime>=MAX_RECORDING_MS){recStopped=true;return true;}return false;}
+function persist(){try{var d=JSON.stringify({r:rrwebEvents,i:interactions,c:cursorPath,m:meta,st:startTime});sessionStorage.setItem(SK,d);}catch(ex){rrwebEvents=rrwebEvents.slice(Math.floor(rrwebEvents.length/2));try{sessionStorage.setItem(SK,JSON.stringify({r:rrwebEvents,i:interactions,c:cursorPath,m:meta,st:startTime}));}catch(ex2){}}}
+setInterval(persist,5000);
+window.addEventListener("resize",function(){viewport={width:window.innerWidth,height:window.innerHeight};pageHeight=document.documentElement.scrollHeight;});
+document.addEventListener("click",function(e){if(isCapped()||interactions.length>=MAX_INTERACTIONS)return;var el=e.target;var tag=el.tagName?el.tagName.toLowerCase():"";var text=(el.textContent||"").trim().substring(0,80);var classes=el.className&&typeof el.className==="string"?el.className.substring(0,120):"";interactions.push({type:"click",t:Date.now()-startTime,x:Math.round(e.clientX),y:Math.round(e.clientY),element:{tag:tag,text:text,classes:classes}});},true);
+window.addEventListener("scroll",function(){if(isCapped()||interactions.length>=MAX_INTERACTIONS)return;var now=Date.now();if(now-lastScrollSample<200)return;lastScrollSample=now;var scrollY=Math.round(window.scrollY||window.pageYOffset||0);var depthPct=pageHeight>viewport.height?Math.min(100,Math.round(((scrollY+viewport.height)/pageHeight)*100)):100;interactions.push({type:"scroll",t:now-startTime,y:scrollY,depth_pct:depthPct});},{passive:true});
+document.addEventListener("mousemove",function(e){if(isCapped()||cursorPath.length>=MAX_CURSOR_POINTS)return;var now=Date.now();if(now-lastCursorSample<250)return;lastCursorSample=now;cursorPath.push([Math.round(e.clientX),Math.round(e.clientY),now-startTime]);},{passive:true});
+document.addEventListener("keydown",function(e){if(isCapped()||interactions.length>=MAX_INTERACTIONS)return;if(e.target&&(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"))return;interactions.push({type:"keydown",t:Date.now()-startTime,key:e.key});},true);
+function buildAnalytics(){if(!meta)return null;var ph=document.documentElement.scrollHeight;var maxScroll=0,clickElements={},firstClick=null,firstScroll=null,totalDistance=0;for(var i=0;i<interactions.length;i++){var ev=interactions[i];if(ev.type==="scroll"){if(ev.depth_pct>maxScroll)maxScroll=ev.depth_pct;if(!firstScroll)firstScroll=ev.t;}if(ev.type==="click"){if(!firstClick)firstClick=ev.t;var key=ev.element.tag+":"+ev.element.text.substring(0,30);clickElements[key]=true;}}for(var j=1;j<cursorPath.length;j++){var dx=cursorPath[j][0]-cursorPath[j-1][0];var dy=cursorPath[j][1]-cursorPath[j-1][1];totalDistance+=Math.sqrt(dx*dx+dy*dy);}var duration=Date.now()-startTime;var clickHeatmap=[];for(var k=0;k<interactions.length;k++){if(interactions[k].type==="click")clickHeatmap.push([interactions[k].x,interactions[k].y]);}return{generation_id:meta.generationId,tournament_id:meta.tournamentId,started_at:new Date(startTime).toISOString(),ended_at:new Date().toISOString(),duration_ms:duration,viewport:viewport,page_height:ph,interactions:interactions,cursor_path:cursorPath,click_heatmap:clickHeatmap,summary:{total_clicks:clickHeatmap.length,total_scrolls:interactions.filter(function(e){return e.type==="scroll";}).length,max_scroll_depth_pct:maxScroll,unique_elements_clicked:Object.keys(clickElements).length,time_to_first_click_ms:firstClick,time_to_first_scroll_ms:firstScroll,cursor_distance_px:Math.round(totalDistance),active_time_ms:duration}};}
+function loadRrweb(){if(rrwebStarted)return;rrwebStarted=true;var s=document.createElement("script");s.src=RRWEB_CDN;s.onload=function(){var rec=(window.rrweb&&window.rrweb.record)||window.rrwebRecord;if(!rec)return;rec({emit:function(event){if(rrwebEvents.length>=MAX_RRWEB_EVENTS||isCapped())return;rrwebEvents.push(event);}});};s.onerror=function(){};document.head.appendChild(s);}
+window.addEventListener("message",function(e){if(!e.data||typeof e.data.type!=="string")return;if(e.data.type==="arena:init"){if(!meta)startTime=Date.now();meta={generationId:e.data.generationId||e.data.modelId,tournamentId:e.data.tournamentId};persist();loadRrweb();if(e.source)e.source.postMessage({type:"arena:init-ack",generationId:meta.generationId},"*");}if(e.data.type==="arena:flush"){var resp={type:"arena:recording-data",generationId:meta?meta.generationId:null,rrwebEvents:rrwebEvents,analytics:buildAnalytics()};try{sessionStorage.removeItem(SK);}catch(ex){}if(e.source)e.source.postMessage(resp,"*");}});
+loadRrweb();
+})();</script>
+  <script data-arena-views="true">(function(){var isTop=false;try{isTop=window.self===window.top;}catch(e){}if(!isTop)return;window.__ARENA_META={generationId:"glm-5v-turbo",tournamentId:"c662a328-f6ff-4564-8e19-28a97b1c2e4b"};var payload={tournamentId:"c662a328-f6ff-4564-8e19-28a97b1c2e4b",modelId:"glm-5v-turbo"};try{var r=document.referrer;if(r){var u=new URL(r);payload.referrerDomain=u.hostname;}}catch(e){}try{var vid=null;try{vid=localStorage.getItem('arena_vid');}catch(e){}if(!vid){vid=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():(Date.now().toString(36)+Math.random().toString(36).slice(2)).slice(0,32);try{localStorage.setItem('arena_vid',vid);}catch(e){}}if(vid)payload.viewerId=vid;}catch(e){}try{fetch("https://www.designarena.ai/api/agon/page-views",{"method":"POST","headers":{"Content-Type":"application/json"},"body":JSON.stringify(payload),"keepalive":true});}catch(e){}})();</script>
+</head>
+<body>
+
+<!-- ═══════════════════ WELCOME SCREEN ═══════════════════ -->
+<div id="welcome-overlay">
+    <div class="welcome-particles" id="welcome-particles"></div>
+    <div class="welcome-card">
+        <div class="welcome-logo">🤖</div>
+        <div class="welcome-title" data-i18n="welcome_title">LineBot Pro Simulator</div>
+        <div class="welcome-subtitle">v3.0 — ADVANCED EDITION</div>
+        <div class="welcome-msg" data-i18n="welcome_msg">
+            به شبیه‌ساز حرفه‌ای ربات پی‌گیر خط خوش آمدید!<br>
+            این برنامه برای آموزش و تست الگوریتم‌های رباتیک طراحی شده است.
+        </div>
+        <div class="welcome-univ" data-i18n="welcome_univ">
+            🎓 ارائه شده توسط انجمن رباتیک دانشگاه بیرجند
+        </div>
+        <button class="welcome-btn" id="btn-start-app" onclick="startApp()" data-i18n="start_btn">▶ شروع</button>
+    </div>
+</div>
+
+<!-- ═══════════════════ MAIN APP ═══════════════════ -->
+<div id="app">
+
+    <!-- ═══ LEFT SIDEBAR ═══ -->
+    <div id="sidebar-left">
+        <div class="logo-bar">
+            <div class="logo-icon">⚙</div>
+            <div>
+                <div class="logo-text">LineBotPro</div>
+                <div class="logo-sub" data-i18n="simulator_ver">SIMULATOR v3.0</div>
+            </div>
+        </div>
+
+        <!-- Language Toggle -->
+        <div class="lang-bar">
+            <button class="lang-btn active" id="lang-en" onclick="setLanguage('en')">English</button>
+            <button class="lang-btn" id="lang-fa" onclick="setLanguage('fa')">فارسی</button>
+        </div>
+
+        <!-- Simulation Control -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="sim_control">Simulation</div>
+            <div class="btn-row">
+                <button class="btn green" id="btn-run" onclick="toggleRun()">▶ RUN</button>
+                <button class="btn orange" id="btn-pause" onclick="togglePause()">⏸ PAUSE</button>
+                <button class="btn red" onclick="resetSim()">↺ RESET</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn" id="btn-slow" onclick="toggleSlow()">0.5× SLOW</button>
+                <button class="btn" id="btn-step" onclick="stepSim()">STEP</button>
+            </div>
+        </div>
+
+        <!-- Camera -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="camera">Camera</div>
+            <div class="btn-row">
+                <button class="btn active" id="cam-orbit" onclick="setCamera('orbit')" data-i18n="cam_orbit">ORBIT</button>
+                <button class="btn" id="cam-top" onclick="setCamera('top')" data-i18n="cam_top">TOP</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn" id="cam-follow" onclick="setCamera('follow')" data-i18n="cam_follow">FOLLOW</button>
+                <button class="btn" id="cam-free" onclick="setCamera('free')" data-i18n="cam_free">FREE</button>
+            </div>
+        </div>
+
+        <!-- Track Selection -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="track">Track</div>
+            <div class="btn-row">
+                <button class="track-btn active" id="track-oval" onclick="setTrack('oval')">OVAL</button>
+                <button class="track-btn" id="track-figure8" onclick="setTrack('figure8')">FIG-8</button>
+                <button class="track-btn" id="track-zigzag" onclick="setTrack('zigzag')">ZIGZAG</button>
+            </div>
+            <div class="btn-row">
+                <button class="track-btn" id="track-maze" onclick="setTrack('maze')">L-MAZE</button>
+                <button class="track-btn" id="track-spiral" onclick="setTrack('spiral')">SPIRAL</button>
+            </div>
+            <div class="ctrl-row"><span class="ctrl-label" data-i18n="track_width">Track Width</span><span class="ctrl-val" id="v-twidth">20px</span></div>
+            <input type="range" id="sl-twidth" min="10" max="40" value="20" oninput="setTrackWidth(this.value)">
+        </div>
+
+        <!-- Robot Config -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="robot_config">Robot Config</div>
+            <div class="ctrl-row"><span class="ctrl-label" data-i18n="max_speed">Max Speed</span><span class="ctrl-val" id="v-speed">200</span></div>
+            <input type="range" id="sl-speed" min="50" max="500" value="200" oninput="updateConfig('maxSpeed',this.value,'v-speed')">
+            <div class="ctrl-row"><span class="ctrl-label" data-i18n="wheel_base">Wheel Base</span><span class="ctrl-val" id="v-wb">0.18m</span></div>
+            <input type="range" id="sl-wb" min="5" max="30" value="18" oninput="updateConfigF('wheelBase',this.value/100,'v-wb','m',2)">
+            <div class="ctrl-row"><span class="ctrl-label" data-i18n="mass">Mass (g)</span><span class="ctrl-val" id="v-mass">150</span></div>
+            <input type="range" id="sl-mass" min="50" max="500" value="150" oninput="updateConfig('mass',this.value,'v-mass')">
+            <div class="ctrl-row"><span class="ctrl-label" data-i18n="friction">Friction</span><span class="ctrl-val" id="v-friction">0.80</span></div>
+            <input type="range" id="sl-friction" min="10" max="100" value="80" oninput="updateConfigF('friction',this.value/100,'v-friction','',2)">
+        </div>
+
+        <!-- Sensors Config -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="sensors">Sensors</div>
+            <div class="ctrl-row"><span class="ctrl-label" data-i18n="sensor_count">Count</span><span class="ctrl-val" id="v-scount">5</span></div>
+            <input type="range" id="sl-scount" min="3" max="9" step="2" value="5" oninput="updateSensorCount(this.value)">
+            <div class="ctrl-row"><span class="ctrl-label" data-i18n="sensor_spacing">Spacing</span><span class="ctrl-val" id="v-sspace">12mm</span></div>
+            <input type="range" id="sl-sspace" min="5" max="25" value="12" oninput="updateConfig('sensorSpacing',this.value,'v-sspace','mm')">
+        </div>
+
+        <!-- Keyboard Shortcuts -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="shortcuts">Shortcuts</div>
+            <div class="shortcuts-panel">
+                <div class="shortcut-row"><span data-i18n="sc_run">Run/Pause</span><span class="shortcut-key">SPACE</span></div>
+                <div class="shortcut-row"><span data-i18n="sc_reset">Reset</span><span class="shortcut-key">R</span></div>
+                <div class="shortcut-row"><span data-i18n="sc_slow">Slow-Mo</span><span class="shortcut-key">S</span></div>
+                <div class="shortcut-row"><span data-i18n="sc_step">Step</span><span class="shortcut-key">T</span></div>
+                <div class="shortcut-row"><span data-i18n="sc_upload">Upload Code</span><span class="shortcut-key">U</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ VIEWPORT ═══ -->
+    <div id="viewport-container">
+        <div id="grid-overlay"></div>
+        <div id="scan-line"></div>
+        <canvas id="sim"></canvas>
+        <div class="corner-dec corner-tl"></div>
+        <div class="corner-dec corner-tr"></div>
+        <div class="corner-dec corner-bl"></div>
+        <div class="corner-dec corner-br"></div>
+
+        <div id="top-bar">
+            <div id="top-bar-left">
+                <span id="fps-display">FPS: --</span>
+                <span class="status-pill pill-stopped" id="status-pill">STOPPED</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+                <span style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--dim)" data-i18n="drag_hint">DRAG: ROTATE | SCROLL: ZOOM</span>
+            </div>
+        </div>
+
+        <div id="bottom-bar">
+            <div style="display:flex;gap:6px;align-items:center;">
+                <button class="track-btn" onclick="setTrack('oval')" style="font-size:8px">OVAL</button>
+                <button class="track-btn" onclick="setTrack('figure8')" style="font-size:8px">FIG-8</button>
+                <button class="track-btn" onclick="setTrack('zigzag')" style="font-size:8px">ZIGZAG</button>
+                <button class="track-btn" onclick="setTrack('maze')" style="font-size:8px">MAZE</button>
+                <button class="track-btn" onclick="setTrack('spiral')" style="font-size:8px">SPIRAL</button>
+            </div>
+            <div class="creator-credit">
+                <span class="creator-name">رضا محمدی ملاسرائی</span>
+                <span class="creator-id">ID: RezaForgeX</span>
+            </div>
+        </div>
+
+        <div id="error-msg">
+            <div>⚠ THREE.JS LOAD FAILED</div>
+            <div style="font-size:10px;color:var(--dim);margin-top:8px" data-i18n="check_internet">Check internet connection</div>
+        </div>
+    </div>
+
+    <!-- ═══ RIGHT SIDEBAR ═══ -->
+    <div id="sidebar-right">
+
+        <!-- Arduino Code Editor -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="arduino_ide">Arduino IDE</div>
+
+            <!-- Code Templates -->
+            <div style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:2px;">
+                <button class="code-template-btn" onclick="loadTemplate('linefollow')" data-i18n="tmpl_line">Line Follow</button>
+                <button class="code-template-btn" onclick="loadTemplate('pid')" data-i18n="tmpl_pid">PID Control</button>
+                <button class="code-template-btn" onclick="loadTemplate('advanced')" data-i18n="tmpl_adv">Advanced</button>
+                <button class="code-template-btn" onclick="loadTemplate('maze')" data-i18n="tmpl_maze">Maze Solver</button>
+            </div>
+
+            <textarea id="arduino-code" class="arduino-editor" spellcheck="false">// Arduino Line Follower Code
+// Available functions:
+//   setMotor(leftPWM, rightPWM)  -255 to 255
+//   digitalRead(sensorIndex)     returns 0 or 1
+//   analogRead(sensorIndex)      returns 0 or 1023
+//   delay(ms)                    non-blocking
+//   Serial.print(text)           console output
+
+let baseSpeed = 180;
+
+function setup() {
+    Serial.print("Robot Ready!");
+}
+
+function loop() {
+    // Read sensors (5 sensors)
+    let s0 = digitalRead(0);
+    let s1 = digitalRead(1);
+    let s2 = digitalRead(2); // center
+    let s3 = digitalRead(3);
+    let s4 = digitalRead(4);
+
+    // Calculate weighted error
+    let error = (s0 * -2) + (s1 * -1) +
+                (s2 * 0) + (s3 * 1) + (s4 * 2);
+
+    // Simple proportional correction
+    let correction = error * 35;
+
+    setMotor(baseSpeed - correction, baseSpeed + correction);
+}</textarea>
+
+            <div class="btn-row" style="margin-top:8px;">
+                <button class="btn green" onclick="uploadArduinoCode()">
+                    ⬆ <span data-i18n="upload_btn">UPLOAD</span>
+                </button>
+                <button class="btn orange" onclick="stopArduinoCode()">
+                    ■ <span data-i18n="stop_btn">STOP</span>
+                </button>
+                <button class="btn purple" onclick="clearConsole()">
+                    🗑 <span data-i18n="clear_console">CLR</span>
+                </button>
+            </div>
+
+            <div id="compile-status" class="compile-status compile-ok" data-i18n="compile_ready">✓ READY</div>
+
+            <!-- Console Output -->
+            <div style="margin-top:6px;">
+                <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--dim);margin-bottom:3px;" data-i18n="console_output">SERIAL MONITOR:</div>
+                <textarea id="serial-console" class="console-output" readonly></textarea>
+            </div>
+        </div>
+
+        <!-- Telemetry -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="telemetry">Telemetry</div>
+            <div class="telem-row"><span class="telem-key" data-i18n="t_speed">SPEED</span><span class="telem-val" id="t-speed">0.00 m/s</span></div>
+            <div class="telem-row"><span class="telem-key" data-i18n="t_heading">HEADING</span><span class="telem-val" id="t-heading">0.0°</span></div>
+            <div class="telem-row"><span class="telem-key" data-i18n="t_error">ERROR</span><span class="telem-val" id="t-error">0.000</span></div>
+            <div class="telem-row"><span class="telem-key" data-i18n="t_lpwm">L-PWM</span><span class="telem-val" id="t-lpwm">0%</span></div>
+            <div class="telem-row"><span class="telem-key" data-i18n="t_rpwm">R-PWM</span><span class="telem-val" id="t-rpwm">0%</span></div>
+            <div class="telem-row"><span class="telem-key" data-i18n="t_lap">LAP</span><span class="telem-val" id="t-lap">0</span></div>
+            <div class="telem-row"><span class="telem-key" data-i18n="t_laptime">LAP TIME</span><span class="telem-val" id="t-laptime">--:--</span></div>
+            <div class="telem-row"><span class="telem-key" data-i18n="t_bestlap">BEST LAP</span><span class="telem-val" id="t-bestlap">--:--</span></div>
+            <div class="telem-row"><span class="telem-key" data-i18n="t_dist">DISTANCE</span><span class="telem-val" id="t-dist">0.00 m</span></div>
+            <div style="margin-top:8px">
+                <div style="display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:9px;margin-bottom:3px;color:var(--dim)">
+                    <span data-i18n="t_lmotor">L MOTOR</span><span id="t-lv">0%</span>
+                </div>
+                <div class="bar-wrap"><div class="bar-fill bar-green" id="bar-l" style="width:0%"></div></div>
+                <div style="display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:9px;margin-bottom:3px;color:var(--dim)">
+                    <span data-i18n="t_rmotor">R MOTOR</span><span id="t-rv">0%</span>
+                </div>
+                <div class="bar-wrap"><div class="bar-fill bar-cyan" id="bar-r" style="width:0%"></div></div>
+            </div>
+        </div>
+
+        <!-- Sensor Array Visual -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="sensor_array">Sensor Array</div>
+            <div id="sensor-display"></div>
+            <div style="margin-top:6px;display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--dim)">
+                <span data-i18n="center_error">CENTER ERROR:</span>
+                <span id="t-cerror" style="color:var(--orange)">0</span>
+            </div>
+            <div class="bar-wrap" style="margin-top:4px">
+                <div class="bar-fill bar-orange" id="bar-error" style="width:50%"></div>
+            </div>
+            <!-- Sensor binary readout -->
+            <div style="margin-top:6px;font-family:'Share Tech Mono',monospace;font-size:11px;text-align:center;" id="sensor-binary">
+                [ 0 0 0 0 0 ]
+            </div>
+        </div>
+
+        <!-- PID Tuning -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="pid_tuning">PID Tuning</div>
+            <div class="pid-row">
+                <div class="pid-label"><span class="pid-k">KP — Proportional</span><span class="pid-v" id="v-kp">0.40</span></div>
+                <input type="range" min="0" max="200" value="40" oninput="updatePID('kp',this.value)">
+            </div>
+            <div class="pid-row">
+                <div class="pid-label"><span class="pid-k">KI — Integral</span><span class="pid-v" id="v-ki">0.00</span></div>
+                <input type="range" min="0" max="100" value="0" oninput="updatePID('ki',this.value)">
+            </div>
+            <div class="pid-row">
+                <div class="pid-label"><span class="pid-k">KD — Derivative</span><span class="pid-v" id="v-kd">0.10</span></div>
+                <input type="range" min="0" max="200" value="10" oninput="updatePID('kd',this.value)">
+            </div>
+        </div>
+
+        <!-- Live Charts -->
+        <div class="panel-section">
+            <div class="panel-title" data-i18n="live_graphs">Live Graphs</div>
+            <div class="mini-chart-wrap">
+                <div class="mini-chart-title" data-i18n="chart_error">ERROR</div>
+                <canvas id="chart-error" class="mini-chart"></canvas>
+            </div>
+            <div class="mini-chart-wrap">
+                <div class="mini-chart-title" data-i18n="chart_speed">SPEED</div>
+                <canvas id="chart-speed" class="mini-chart"></canvas>
+            </div>
+            <div class="mini-chart-wrap">
+                <div class="mini-chart-title" data-i18n="chart_correction">CORRECTION</div>
+                <canvas id="chart-corr" class="mini-chart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ════════════════════════════════════════════════════════════
+//  LINEBOT PRO v3.0 — LINE FOLLOWER ROBOT SIMULATOR
+//  Complete rewrite with bug fixes & enhanced features
+// ════════════════════════════════════════════════════════════
+
+// ─────────────────────────────────────────────
+// I18N TRANSLATIONS
+// ─────────────────────────────────────────────
+const i18n = {
+    en: {
+        welcome_title: "LineBot Pro Simulator",
+        welcome_msg: "Welcome to the Professional Line Follower Robot Simulator!<br>This program is designed for teaching and testing robotics algorithms.",
+        welcome_univ: "🎓 Presented by Birjand University Robotics Club",
+        start_btn: "▶ START",
+        simulator_ver: "SIMULATOR v3.0",
+        sim_control: "Simulation",
+        camera: "Camera",
+        cam_orbit: "ORBIT", cam_top: "TOP", cam_follow: "FOLLOW", cam_free: "FREE",
+        track: "Track",
+        track_width: "Track Width",
+        robot_config: "Robot Config",
+        max_speed: "Max Speed",
+        wheel_base: "Wheel Base",
+        mass: "Mass (g)",
+        friction: "Friction",
+        sensors: "Sensors",
+        sensor_count: "Count",
+        sensor_spacing: "Spacing",
+        shortcuts: "Shortcuts",
+        sc_run: "Run/Pause", sc_reset: "Reset", sc_slow: "Slow-Mo", sc_step: "Step", sc_upload: "Upload",
+        arduino_ide: "Arduino IDE",
+        tmpl_line: "Line Follow", tmpl_pid: "PID Control", tmpl_adv: "Advanced", tmpl_maze: "Maze Solver",
+        upload_btn: "UPLOAD", stop_btn: "STOP", clear_console: "CLR",
+        compile_ready: "✓ READY",
+        console_output: "SERIAL MONITOR:",
+        telemetry: "Telemetry",
+        t_speed: "SPEED", t_heading: "HEADING", t_error: "ERROR",
+        t_lpwm: "L-PWM", t_rpwm: "R-PWM", t_lap: "LAP", t_laptime: "LAP TIME", t_bestlap: "BEST LAP", t_dist: "DISTANCE",
+        t_lmotor: "L MOTOR", t_rmotor: "R MOTOR",
+        sensor_array: "Sensor Array",
+        center_error: "CENTER ERROR:",
+        pid_tuning: "PID Tuning",
+        live_graphs: "Live Graphs",
+        chart_error: "ERROR", chart_speed: "SPEED", chart_correction: "CORRECTION",
+        drag_hint: "DRAG: ROTATE | SCROLL: ZOOM",
+        check_internet: "Check internet connection"
+    },
+    fa: {
+        welcome_title: "شبیه‌ساز LineBot Pro",
+        welcome_msg: "به شبیه‌ساز حرفه‌ای ربات پی‌گیر خط خوش آمدید!<br>این برنامه برای آموزش و تست الگوریتم‌های رباتیک طراحی شده است.",
+        welcome_univ: "🎓 ارائه شده توسط انجمن رباتیک دانشگاه بیرجند",
+        start_btn: "▶ شروع",
+        simulator_ver: "شبیه‌ساز v3.0",
+        sim_control: "شبیه‌سازی",
+        camera: "دوربین",
+        cam_orbit: "چرخشی", cam_top: "بالا", cam_follow: "تعقیب", cam_free: "آزاد",
+        track: "مسیر",
+        track_width: "عرض مسیر",
+        robot_config: "پیکربندی ربات",
+        max_speed: "حداکثر سرعت",
+        wheel_base: "فاصله چرخ",
+        mass: "جرم (گرم)",
+        friction: "اصطکاک",
+        sensors: "حسگرها",
+        sensor_count: "تعداد",
+        sensor_spacing: "فاصله‌گذاری",
+        shortcuts: "کلیدهای میانبر",
+        sc_run: "اجرای/توقف", sc_reset: "بازنشانی", sc_slow: "کند", sc_step: "گام‌به‌گام", sc_upload: "بارگذاری",
+        arduino_ide: "محیط آردوینو",
+        tmpl_line: "پیگیری خط", tmpl_pid: "کنترل PID", tmpl_adv: "پیشرفته", tmpl_maze: "حل ماز",
+        upload_btn: "بارگذاری", stop_btn: "توقف", clear_console: "پاک کردن",
+        compile_ready: "✓ آماده",
+        console_output: "مانیتور سریال:",
+        telemetry: "دور سنجی",
+        t_speed: "سرعت", t_heading: "جهت", t_error: "خطا",
+        t_lpwm: "چپ-PWM", t_rpwm: "راست-PWM", t_lap: "دوره", t_laptime: "زمان دوره", t_bestlab: "بهترین دوره", t_dist: "مسافت",
+        t_lmotor: "موتور چپ", t_rmotor: "موتور راست",
+        sensor_array: "آرایه حسگرها",
+        center_error: "خطای مرکزی:",
+        pid_tuning: "تنظیم PID",
+        live_graphs: "نمودار زنده",
+        chart_error: "خطا", chart_speed: "سرعت", chart_correction: "اصلاح",
+        drag_hint: "کشیدن: چرخش | اسکرول: زوم",
+        check_internet: "اتصال اینترنت را بررسی کنید"
+    }
+};
+
+let currentLang = 'en';
+
+function setLanguage(lang) {
+    currentLang = lang;
+    document.getElementById('lang-en').classList.toggle('active', lang === 'en');
+    document.getElementById('lang-fa').classList.toggle('active', lang === 'fa');
+
+    if (lang === 'fa') {
+        document.body.classList.add('rtl');
+        document.documentElement.setAttribute('dir', 'rtl');
+    } else {
+        document.body.classList.remove('rtl');
+        document.documentElement.setAttribute('dir', 'ltr');
+    }
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[lang][key]) {
+            el.innerHTML = i18n[lang][key];
+        }
+    });
+}
+
+// ─────────────────────────────────────────────
+// WELCOME SCREEN
+// ─────────────────────────────────────────────
+(function initWelcomeParticles() {
+    const container = document.getElementById('welcome-particles');
+    for (let i = 0; i < 30; i++) {
+        const p = document.createElement('div');
+        p.className = 'welcome-particle';
+        p.style.left = Math.random() * 100 + '%';
+        p.style.animationDelay = Math.random() * 8 + 's';
+        p.style.animationDuration = (6 + Math.random() * 6) + 's';
+        container.appendChild(p);
+    }
+})();
+
+function startApp() {
+    const overlay = document.getElementById('welcome-overlay');
+    overlay.classList.add('hidden');
+    setTimeout(() => overlay.style.display = 'none', 900);
+}
+
+// ─────────────────────────────────────────────
+// GLOBAL STATE
+// ─────────────────────────────────────────────
+const state = {
+    running: false,
+    paused: false,
+    slowMotion: false,
+    stepMode: false,
+    cameraMode: 'orbit',
+    trackType: 'oval',
+    trackWidth: 20,
+    frameCount: 0,
+    fpsTime: 0,
+    lastTime: 0,
+    lap: 0,
+    lapStartTime: 0,
+    bestLap: null,
+    totalDistance: 0
+};
+
+const robot = {
+    t: 0,
+    x: 0, y: 0, z: 0,
+    angle: 0,
+    speed: 0,
+    angularVel: 0,
+    leftPWM: 0,
+    rightPWM: 0,
+    maxSpeed: 200,
+    wheelBase: 0.18,
+    mass: 150,
+    friction: 0.80,
+    sensorCount: 5,
+    sensorSpacing: 12,
+    sensors: [],
+    pid: { kp: 0.40, ki: 0.00, kd: 0.10 },
+    pidError: 0,
+    pidIntegral: 0,
+    pidLastError: 0,
+    lastErrorTime: 0
+};
+
+const config = {
+    WHEEL_RADIUS: 0.025,
+    SENSOR_HEIGHT: 0.005,
+    SENSOR_FORWARD_OFFSET: 0.095
+};
+
+const chartData = {
+    error: Array(100).fill(0),
+    speed: Array(100).fill(0),
+    corr: Array(100).fill(0)
+};
+
+// ─────────────────────────────────────────────
+// THREE.JS SCENE VARIABLES
+// ─────────────────────────────────────────────
+let scene, camera, renderer;
+let robotMesh, chassisMesh, wheelMeshes = [], sensorMeshes = [], sensorGlows = [];
+let trackMesh, groundMesh, gridHelper;
+let trackPath = [];
+let trackPoints3D = [];
+
+// Camera orbit state
+let isDragging = false, lastMouse = {x: 0, y: 0};
+let camTheta = 0.6, camPhi = 1.0, camDist = 3.5;
+let camTarget = {x: 0, y: 0, z: 0};
+
+// ─────────────────────────────────────────────
+// ARDUINO CODE ENGINE
+// ─────────────────────────────────────────────
+let uploadedLoopFunction = null;
+let uploadedSetupFunction = null;
+let arduinoRunning = false;
+let serialBuffer = '';
+
+// Arduino API sandbox - creates a fresh API context each time
+function createArduinoAPI() {
+    return {
+        setMotor(left, right) {
+            left = Math.max(-255, Math.min(255, Number(left) || 0));
+            right = Math.max(-255, Math.min(255, Number(right) || 0));
+            robot.leftPWM = left;
+            robot.rightPWM = right;
+            const lSpeed = left / 255;
+            const rSpeed = right / 255;
+            robot.speed = (Math.abs(lSpeed) + Math.abs(rSpeed)) / 2 * (robot.maxSpeed / 1000);
+            if ((lSpeed >= 0 && rSpeed >= 0) || (lSpeed <= 0 && rSpeed <= 0)) {
+                robot.angularVel = (rSpeed - lSpeed) * 5.0;
+            } else {
+                robot.angularVel = (rSpeed + lSpeed) * 5.0;
+            }
+        },
+
+        digitalRead(pin) {
+            const idx = Math.max(0, Math.min(robot.sensors.length - 1, parseInt(pin) || 0));
+            return robot.sensors[idx] ? 1 : 0;
+        },
+
+        analogRead(pin) {
+            const idx = Math.max(0, Math.min(robot.sensors.length - 1, parseInt(pin) || 0));
+            return robot.sensors[idx] ? 1023 : 0;
+        },
+
+        delay(ms) {
+            // Non-blocking in real-time simulation
+        },
+
+        print(txt) {
+            serialLog(String(txt));
+        },
+
+        println(txt) {
+            serialLog(String(txt) + '\n');
+        },
+
+        map(x, in_min, in_max, out_min, out_max) {
+            return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;
+        },
+
+        constrain(val, min, max) {
+            return Math.max(min, Math.min(max, val));
+        },
+
+        abs(x) { return Math.abs(x); },
+        sqrt(x) { return Math.sqrt(x); },
+        pow(x, y) { return Math.pow(x, y); },
+        sin(x) { return Math.sin(x); },
+        cos(x) { return Math.cos(x); },
+        tan(x) { return Math.tan(x); },
+        atan(x) { return Math.atan(x); },
+        atan2(y, x) { return Math.atan2(y, x); },
+        radians(deg) { return deg * Math.PI / 180; },
+        degrees(rad) { return rad * 180 / Math.PI; },
+
+        millis() { return performance.now(); },
+        micros() { return performance.now() * 1000; },
+
+        HIGH: 1, LOW: 0,
+        INPUT: 0, OUTPUT: 1,
+        A0: 0, A1: 1, A2: 2, A3: 3, A4: 4, A5: 5,
+
+        Serial: {
+            _print(t) { serialLog(String(t)); },
+            _println(t) { serialLog(String(t) + '\n'); }
+        }
+    };
+}
+
+function serialLog(msg) {
+    serialBuffer += msg;
+    const consoleEl = document.getElementById('serial-console');
+    if (consoleEl) {
+        consoleEl.value += msg;
+        consoleEl.scrollTop = consoleEl.scrollHeight;
+    }
+}
+
+function clearConsole() {
+    serialBuffer = '';
+    const consoleEl = document.getElementById('serial-console');
+    if (consoleEl) consoleEl.value = '';
+}
+
+function getLineError() {
+    let weightedSum = 0;
+    let activeCount = 0;
+    const center = (robot.sensors.length - 1) / 2;
+
+    for (let i = 0; i < robot.sensors.length; i++) {
+        if (robot.sensors[i]) {
+            weightedSum += (center - i);
+            activeCount++;
+        }
+    }
+
+    if (activeCount === 0) {
+        return robot.pidLastError || 0;
+    }
+
+    return weightedSum / activeCount;
+}
+
+function uploadArduinoCode() {
+    const code = document.getElementById('arduino-code').value;
+    const statusEl = document.getElementById('compile-status');
+
+    try {
+        arduinoRunning = false;
+        clearConsole();
+
+        // Build the function with Arduino API injected as bound methods
+        const api = createArduinoAPI();
+
+        const wrappedCode = `
+            "use strict";
+            const setMotor = ${api.setMotor.bind(api)};
+            const digitalRead = ${api.digitalRead.bind(api)};
+            const analogRead = ${api.analogRead.bind(api)};
+            const delay = ${api.delay.bind(api)};
+            const Serial = {
+                print: ${api.Serial._print.bind(api.Serial)},
+                println: ${api.Serial._println.bind(api.Serial)}
+            };
+            const map = ${api.map.bind(api)};
+            const constrain = ${api.constrain.bind(api)};
+            const abs = ${api.abs}; const sqrt = ${api.sqrt}; const pow = ${api.pow};
+            const sin = ${api.sin}; const cos = ${api.cos}; const tan = ${api.tan};
+            const atan = ${api.atan}; const atan2 = ${api.atan2};
+            const radians = ${api.radians}; const degrees = ${api.degrees};
+            const millis = ${api.millis}; const micros = ${api.micros};
+            const HIGH = 1; const LOW = 0;
+            const INPUT = 0; const OUTPUT = 1;
+            const A0 = 0; const A1 = 1; const A2 = 2; const A3 = 3; const A4 = 4; const A5 = 5;
+
+            ${code}
+
+            return {
+                setup: typeof setup === 'function' ? setup : null,
+                loop: typeof loop === 'function' ? loop : null
+            };
+        `;
+
+        const compiled = new Function(wrappedCode);
+        const result = compiled();
+
+        uploadedSetupFunction = result.setup;
+        uploadedLoopFunction = result.loop;
+
+        // Run setup
+        if (uploadedSetupFunction) {
+            try {
+                uploadedSetupFunction();
+            } catch (setupErr) {
+                statusEl.className = 'compile-status compile-warn';
+                statusEl.textContent = '⚠ SETUP WARN: ' + setupErr.message;
+                console.warn('Setup warning:', setupErr);
+            }
+        }
+
+        if (!uploadedLoopFunction) {
+            statusEl.className = 'compile-status compile-err';
+            statusEl.textContent = '✗ NO loop() FUNCTION FOUND';
+            return;
+        }
+
+        arduinoRunning = true;
+        statusEl.className = 'compile-status compile-ok';
+        statusEl.textContent = '✓ CODE UPLOADED & RUNNING';
+
+    } catch (err) {
+        console.error('Compile error:', err);
+        arduinoRunning = false;
+        statusEl.className = 'compile-status compile-err';
+        statusEl.textContent = '✗ ERROR: ' + err.message;
+    }
+}
+
+function stopArduinoCode() {
+    arduinoRunning = false;
+    uploadedLoopFunction = null;
+    uploadedSetupFunction = null;
+    robot.leftPWM = 0;
+    robot.rightPWM = 0;
+    robot.speed = 0;
+    robot.angularVel = 0;
+
+    const statusEl = document.getElementById('compile-status');
+    statusEl.className = 'compile-status compile-warn';
+    statusEl.textContent = '■ CODE STOPPED';
+}
+
+// ─────────────────────────────────────────────
+// CODE TEMPLATES
+// ─────────────────────────────────────────────
+const codeTemplates = {
+    linefollow: `// === Basic Line Follower ===
+let baseSpeed = 180;
+
+function setup() {
+    Serial.print("Basic Line Follower Ready");
+}
+
+function loop() {
+    // Read 5 sensors
+    let s0 = digitalRead(0);
+    let s1 = digitalRead(1);
+    let s2 = digitalRead(2); // center
+    let s3 = digitalRead(3);
+    let s4 = digitalRead(4);
+
+    // Weighted position calculation
+    let error = (s0 * -2) + (s1 * -1) +
+                (s2 * 0) + (s3 * 1) + (s4 * 2);
+
+    // P-controller
+    let Kp = 35;
+    let correction = error * Kp;
+
+    setMotor(baseSpeed - correction, baseSpeed + correction);
+}`,
+
+    pid: `// === PID Line Follower ===
+let baseSpeed = 180;
+let Kp = 40, Ki = 0.01, Kd = 15;
+let integral = 0, lastError = 0;
+
+function setup() {
+    Serial.print("PID Controller Active");
+}
+
+function loop() {
+    let s0 = digitalRead(0);
+    let s1 = digitalRead(1);
+    let s2 = digitalRead(2);
+    let s3 = digitalRead(3);
+    let s4 = digitalRead(4);
+
+    let error = (s0 * -2) + (s1 * -1) +
+                (s2 * 0) + (s3 * 1) + (s4 * 2);
+
+    integral += error;
+    integral = constrain(integral, -100, 100);
+
+    let derivative = error - lastError;
+    lastError = error;
+
+    let correction = (Kp * error) + (Ki * integral) + (Kd * derivative);
+
+    let leftSpeed = baseSpeed - correction;
+    let rightSpeed = baseSpeed + correction;
+
+    setMotor(leftSpeed, rightSpeed);
+}`,
+
+    advanced: `// === Advanced Line Follower with State Machine ===
+let baseSpeed = 190;
+let Kp = 45, Ki = 0.005, Kd = 20;
+let integral = 0, lastError = 0;
+let state = "TRACKING"; // TRACKING, SHARP_LEFT, SHARP_RIGHT, LOST
+
+function setup() {
+    Serial.print("Advanced Line Follower v2");
+}
+
+function loop() {
+    let s0 = digitalRead(0);
+    let s1 = digitalRead(1);
+    let s2 = digitalRead(2);
+    let s3 = digitalRead(3);
+    let s4 = digitalRead(4);
+
+    let activeSensors = s0 + s1 + s2 + s3 + s4;
+
+    // State detection
+    if (activeSensors == 0) {
+        state = "LOST";
+    } else if (s0 && !s2) {
+        state = "SHARP_LEFT";
+    } else if (s4 && !s2) {
+        state = "SHARP_RIGHT";
+    } else {
+        state = "TRACKING";
+    }
+
+    let error = (s0 * -2) + (s1 * -1) +
+                (s2 * 0) + (s3 * 1) + (s4 * 2);
+
+    integral += error;
+    integral = constrain(integral, -80, 80);
+    let derivative = error - lastError;
+    lastError = error;
+
+    let correction = (Kp * error) + (Ki * integral) + (Kd * derivative);
+
+    let leftSpd = baseSpeed, rightSpd = baseSpeed;
+
+    if (state == "SHARP_LEFT") {
+        leftSpd = -baseSpeed * 0.5;
+        rightSpd = baseSpeed;
+    } else if (state == "SHARP_RIGHT") {
+        leftSpd = baseSpeed;
+        rightSpd = -baseSpeed * 0.5;
+    } else if (state == "LOST") {
+        leftSpd = baseSpeed - (lastError > 0 ? 80 : -80);
+        rightSpd = baseSpeed + (lastError > 0 ? 80 : -80);
+    } else {
+        leftSpd = baseSpeed - correction;
+        rightSpd = baseSpeed + correction;
+    }
+
+    setMotor(leftSpd, rightSpd);
+}`,
+
+    maze: `// === Maze Solver (Left-Wall Follow) ===
+let baseSpeed = 160;
+let turnSpeed = 130;
+
+function setup() {
+    Serial.print("Maze Solver - Left Wall Following");
+}
+
+function loop() {
+    let s0 = digitalRead(0); // far left
+    let s1 = digitalRead(1); // mid-left
+    let s2 = digitalRead(2); // center
+    let s3 = digitalRead(3); // mid-right
+    let s4 = digitalRead(4); // far right
+
+    // Count active sensors
+    let count = s0 + s1 + s2 + s3 + s4;
+
+    if (count == 0) {
+        // No line found - search
+        setMotor(turnSpeed, -turnSpeed);
+    } else if (s0 && !s1 && !s2) {
+        // Hard left turn needed
+        setMotor(-baseSpeed * 0.3, baseSpeed);
+    } else if (s4 && !s3 && !s2) {
+        // Hard right turn needed
+        setMotor(baseSpeed, -baseSpeed * 0.3);
+    } else if (s1 && !s2) {
+        // Slight left
+        setMotor(baseSpeed * 0.4, baseSpeed);
+    } else if (s3 && !s2) {
+        // Slight right
+        setMotor(baseSpeed, baseSpeed * 0.4);
+    } else if (s2) {
+        // Center is on line - go straight
+        setMotor(baseSpeed, baseSpeed);
+    } else {
+        // Multiple sensors active - follow weighted avg
+        let error = (s0 * -2) + (s1 * -1) + (s3 * 1) + (s4 * 2);
+        setMotor(baseSpeed - error * 30, baseSpeed + error * 30);
+    }
+}`
+};
+
+function loadTemplate(name) {
+    if (codeTemplates[name]) {
+        document.getElementById('arduino-code').value = codeTemplates[name];
+        stopArduinoCode();
+    }
+}
+
+// ─────────────────────────────────────────────
+// TRACK DEFINITIONS
+// ─────────────────────────────────────────────
+function buildTrackPath(type) {
+    const pts = [];
+    switch(type) {
+        case 'oval': {
+            const N = 140, rx = 1.5, rz = 1.0;
+            for (let i = 0; i < N; i++) {
+                const a = (i / N) * Math.PI * 2;
+                pts.push({ x: Math.cos(a) * rx, z: Math.sin(a) * rz });
+            }
+            break;
+        }
+        case 'figure8': {
+            const N = 180;
+            for (let i = 0; i < N; i++) {
+                const t = (i / N) * Math.PI * 2;
+                pts.push({ x: Math.sin(t) * 1.3, z: Math.sin(t * 2) * 0.75 });
+            }
+            break;
+        }
+        case 'zigzag': {
+            const segments = [
+                {x:-1.8,z:-0.9},{x:-1.0,z:-0.9},{x:-0.5,z:0},{x:0.5,z:0},
+                {x:1.0,z:0.9},{x:1.8,z:0.9},{x:1.8,z:-0.9},{x:1.0,z:-0.9},
+                {x:0.5,z:0},{x:-0.5,z:0},{x:-1.0,z:0.9},{x:-1.8,z:0.9},{x:-1.8,z:-0.9}
+            ];
+            for (let i = 0; i < segments.length - 1; i++) {
+                const a = segments[i], b = segments[i+1];
+                const steps = 18;
+                for (let j = 0; j < steps; j++) {
+                    const t = j / steps;
+                    pts.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+                }
+            }
+            break;
+        }
+        case 'maze': {
+            const seg = [
+                {x:-1.6,z:-1.0},{x:1.6,z:-1.0},{x:1.6,z:-0.3},
+                {x:0.6,z:-0.3},{x:0.6,z:1.0},{x:-0.6,z:1.0},
+                {x:-0.6,z:0.3},{x:-1.6,z:0.3},{x:-1.6,z:-1.0}
+            ];
+            for (let i = 0; i < seg.length - 1; i++) {
+                const a = seg[i], b = seg[i+1];
+                const d = Math.hypot(b.x - a.x, b.z - a.z);
+                const steps = Math.round(d * 45) + 2;
+                for (let j = 0; j < steps; j++) {
+                    const t = j / steps;
+                    pts.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+                }
+            }
+            break;
+        }
+        case 'spiral': {
+            const N = 250;
+            for (let i = 0; i < N; i++) {
+                const t = (i / N) * Math.PI * 7;
+                const r = 0.2 + t * 0.22;
+                if (r > 1.8) break;
+                pts.push({ x: Math.cos(t) * r, z: Math.sin(t) * r * 0.65 });
+            }
+            for (let i = 0; i < 25; i++) {
+                if (pts.length > 0) pts.push({ x: pts[pts.length-1].x, z: pts[pts.length-1].z });
+            }
+            break;
+        }
+        default: {
+            const N = 100, rx = 1.3, rz = 0.8;
+            for (let i = 0; i < N; i++) {
+                const a = (i / N) * Math.PI * 2;
+                pts.push({ x: Math.cos(a) * rx, z: Math.sin(a) * rz });
+            }
+        }
+    }
+    return pts;
+}
+
+// ─────────────────────────────────────────────
+// BUILD TRACK MESH
+// ─────────────────────────────────────────────
+function buildTrackMesh(type) {
+    if (trackMesh) {
+        scene.remove(trackMesh);
+        trackMesh.geometry.dispose();
+        trackMesh.material.dispose();
+    }
+
+    trackPath = buildTrackPath(type);
+    const W = state.trackWidth / 400;
+
+    const geom = new THREE.BufferGeometry();
+    const verts = [], uvs = [], indices = [];
+    const N = trackPath.length;
+
+    for (let i = 0; i < N; i++) {
+        const cur = trackPath[i];
+        const nxt = trackPath[(i + 1) % N];
+        const dx = nxt.x - cur.x, dz = nxt.z - cur.z;
+        const len = Math.hypot(dx, dz) || 0.001;
+        const nx = -dz / len * W, nz = dx / len * W;
+
+        verts.push(cur.x - nx, 0.001, cur.z - nz);
+        verts.push(cur.x + nx, 0.001, cur.z + nz);
+        uvs.push(0, i / N, 1, i / N);
+
+        if (i < N - 1) {
+            const a = i * 2, b = i * 2 + 1, c = (i + 1) * 2, d = (i + 1) * 2 + 1;
+            indices.push(a, b, c, b, d, c);
+        }
+    }
+
+    const a = (N - 1) * 2, b = (N - 1) * 2 + 1;
+    indices.push(a, b, 0, b, 1, 0);
+
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geom.setIndex(indices);
+    geom.computeVertexNormals();
+
+    const mat = new THREE.MeshLambertMaterial({
+        color: 0x151515,
+        side: THREE.DoubleSide
+    });
+
+    trackMesh = new THREE.Mesh(geom, mat);
+    scene.add(trackMesh);
+
+    // Track edge glow lines
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0x00aaff, transparent: true, opacity: 0.3 });
+    const edgeGeomTop = new THREE.BufferGeometry().setFromPoints(
+        trackPath.map(p => new THREE.Vector3(p.x, 0.002, p.z))
+    );
+    const edgeLine = new THREE.Line(edgeGeomTop, edgeMat);
+    scene.add(edgeLine);
+
+    trackPoints3D = trackPath.map(p => new THREE.Vector3(p.x, 0, p.z));
+
+    // Place robot at start
+    const sp = trackPath[0];
+    robot.x = sp.x; robot.z = sp.z; robot.y = 0.04;
+    robot.t = 0;
+    robot.angle = 0;
+    robot.speed = 0;
+    robot.angularVel = 0;
+    robot.leftPWM = 0;
+    robot.rightPWM = 0;
+    robot.pidIntegral = 0;
+    robot.pidLastError = 0;
+    state.totalDistance = 0;
+
+    if (trackPath.length > 1) {
+        const np = trackPath[1];
+        robot.angle = Math.atan2(np.x - sp.x, np.z - sp.z);
+    }
+}
+
+// ─────────────────────────────────────────────
+// INIT THREE.JS
+// ─────────────────────────────────────────────
+function initThree() {
+    const canvas = document.getElementById('sim');
+    const container = document.getElementById('viewport-container');
+
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setClearColor(0x020408);
+
+    scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x020408, 0.15);
+
+    camera = new THREE.PerspectiveCamera(55, 1, 0.01, 25);
+    camera.position.set(0, 2.8, 3.5);
+    camera.lookAt(0, 0, 0);
+
+    function resize() {
+        const w = container.clientWidth, h = container.clientHeight;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Lights
+    const amb = new THREE.AmbientLight(0x223355, 1.2);
+    scene.add(amb);
+
+    const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+    dir.position.set(3, 6, 4);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(2048, 2048);
+    dir.shadow.camera.near = 0.5;
+    dir.shadow.camera.far = 20;
+    dir.shadow.camera.left = -5;
+    dir.shadow.camera.right = 5;
+    dir.shadow.camera.top = 5;
+    dir.shadow.camera.bottom = -5;
+    scene.add(dir);
+
+    // Neon accent lights
+    const cyanLight = new THREE.PointLight(0x00d4ff, 1.0, 6);
+    cyanLight.position.set(-1.5, 0.5, 0);
+    scene.add(cyanLight);
+
+    const purpleLight = new THREE.PointLight(0xaa44ff, 0.7, 6);
+    purpleLight.position.set(1.5, 0.5, 0);
+    scene.add(purpleLight);
+
+    // Ground plane
+    const gMat = new THREE.MeshLambertMaterial({ color: 0x0a0e1a });
+    const gGeom = new THREE.PlaneGeometry(12, 12, 48, 48);
+    groundMesh = new THREE.Mesh(gGeom, gMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    // Grid helper
+    gridHelper = new THREE.GridHelper(10, 40, 0x0a2040, 0x050e1a);
+    gridHelper.position.y = 0.0005;
+    scene.add(gridHelper);
+
+    buildRobotMesh();
+    buildTrackMesh(state.trackType);
+    setupOrbitControls();
+    updateSensorDisplay();
+
+    requestAnimationFrame(mainLoop);
+}
+
+// ─────────────────────────────────────────────
+// ROBOT MESH
+// ─────────────────────────────────────────────
+function buildRobotMesh() {
+    if (robotMesh) scene.remove(robotMesh);
+    robotMesh = new THREE.Group();
+
+    // Main chassis
+    const chGeom = new THREE.BoxGeometry(0.15, 0.028, 0.20);
+    const chMat = new THREE.MeshPhongMaterial({
+        color: 0x0a1e40, emissive: 0x001122,
+        specular: 0x00d4ff, shininess: 80
+    });
+    chassisMesh = new THREE.Mesh(chGeom, chMat);
+    chassisMesh.castShadow = true;
+    chassisMesh.position.y = 0.014;
+    robotMesh.add(chassisMesh);
+
+    // Chassis glow edges
+    const edgeGeom = new THREE.EdgesGeometry(chGeom);
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0x00d4ff, linewidth: 1 });
+    const edges = new THREE.LineSegments(edgeGeom, edgeMat);
+    edges.position.y = 0.014;
+    robotMesh.add(edges);
+
+    // Sensor bar (front)
+    const sbGeom = new THREE.BoxGeometry(0.17, 0.007, 0.014);
+    const sbMat = new THREE.MeshPhongMaterial({
+        color: 0x1a0a40, emissive: 0x110022,
+        specular: 0xaa44ff, shininess: 90
+    });
+    const sensorBar = new THREE.Mesh(sbGeom, sbMat);
+    sensorBar.position.set(0, 0.004, 0.105);
+    robotMesh.add(sensorBar);
+
+    // Wheels (4 wheels)
+    const wGeom = new THREE.CylinderGeometry(0.026, 0.026, 0.016, 20);
+    const wMat = new THREE.MeshPhongMaterial({ color: 0x222222, emissive: 0x111111 });
+    wheelMeshes = [];
+    const wheelPositions = [
+        {x: -0.095, y: 0.027, z: -0.065},
+        {x: 0.095, y: 0.027, z: -0.065},
+        {x: -0.095, y: 0.027, z: 0.065},
+        {x: 0.095, y: 0.027, z: 0.065}
+    ];
+    for (const wp of wheelPositions) {
+        const w = new THREE.Mesh(wGeom, wMat.clone());
+        w.rotation.z = Math.PI / 2;
+        w.position.set(wp.x, wp.y, wp.z);
+        w.castShadow = true;
+        robotMesh.add(w);
+        wheelMeshes.push(w);
+    }
+
+    // PCB board on top
+    const pcbGeom = new THREE.BoxGeometry(0.11, 0.005, 0.11);
+    const pcbMat = new THREE.MeshPhongMaterial({
+        color: 0x003322, emissive: 0x001100,
+        specular: 0x00ff88, shininess: 100
+    });
+    const pcb = new THREE.Mesh(pcbGeom, pcbMat);
+    pcb.position.set(0, 0.031, -0.02);
+    robotMesh.add(pcb);
+
+    // LED indicators
+    const ledColors = [0x00ff88, 0xffaa00, 0xff2255];
+    for (let i = 0; i < 3; i++) {
+        const ledGeom = new THREE.SphereGeometry(0.004, 8, 8);
+        const ledMat = new THREE.MeshBasicMaterial({ color: ledColors[i] });
+        const led = new THREE.Mesh(ledGeom, ledMat);
+        led.position.set(-0.033 + i * 0.033, 0.0345, -0.02);
+        robotMesh.add(led);
+    }
+
+    // Antenna / decoration
+    const antGeom = new THREE.CylinderGeometry(0.002, 0.002, 0.05, 6);
+    const antMat = new THREE.MeshBasicMaterial({ color: 0x00d4ff });
+    const antenna = new THREE.Mesh(antGeom, antMat);
+    antenna.position.set(0.04, 0.056, -0.03);
+    robotMesh.add(antenna);
+
+    // Sensor meshes
+    sensorMeshes = [];
+    sensorGlows = [];
+    buildSensorMeshes();
+
+    scene.add(robotMesh);
+}
+
+function buildSensorMeshes() {
+    for (const s of sensorMeshes) robotMesh.remove(s);
+    for (const s of sensorGlows) robotMesh.remove(s);
+    sensorMeshes = [];
+    sensorGlows = [];
+
+    const N = robot.sensorCount;
+    const spacing = robot.sensorSpacing / 1000;
+
+    for (let i = 0; i < N; i++) {
+        const ox = (i - (N - 1) / 2) * spacing;
+
+        // Sensor body
+        const sGeom = new THREE.CylinderGeometry(0.005, 0.005, 0.009, 10);
+        const sMat = new THREE.MeshPhongMaterial({ color: 0xffaa00, emissive: 0x441100 });
+        const sm = new THREE.Mesh(sGeom, sMat);
+        sm.rotation.x = Math.PI / 2;
+        sm.position.set(ox, 0.003, 0.105);
+        robotMesh.add(sm);
+        sensorMeshes.push(sm);
+
+        // Glow cone under sensor
+        const gGeom = new THREE.ConeGeometry(0.008, 0.018, 8);
+        const gMat = new THREE.MeshBasicMaterial({
+            color: 0xff6600, transparent: true, opacity: 0.25
+        });
+        const gm = new THREE.Mesh(gGeom, gMat);
+        gm.rotation.x = Math.PI;
+        gm.position.set(ox, -0.006, 0.105);
+        robotMesh.add(gm);
+        sensorGlows.push(gm);
+    }
+}
+
+// ─────────────────────────────────────────────
+// ORBIT CONTROLS
+// ─────────────────────────────────────────────
+function setupOrbitControls() {
+    const c = document.getElementById('viewport-container');
+
+    c.addEventListener('mousedown', e => {
+        isDragging = true;
+        lastMouse = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('mouseup', () => isDragging = false);
+    window.addEventListener('mousemove', e => {
+        if (!isDragging) return;
+        const dx = (e.clientX - lastMouse.x) * 0.006;
+        const dy = (e.clientY - lastMouse.y) * 0.006;
+        lastMouse = { x: e.clientX, y: e.clientY };
+        if (state.cameraMode === 'orbit' || state.cameraMode === 'free') {
+            camTheta -= dx;
+            camPhi = Math.max(0.1, Math.min(Math.PI / 2 - 0.05, camPhi + dy));
+        }
+    });
+
+    c.addEventListener('wheel', e => {
+        e.preventDefault();
+        camDist = Math.max(0.8, Math.min(10, camDist + e.deltaY * 0.004));
+    }, { passive: false });
+
+    // Touch support
+    let lastTouch = null;
+    c.addEventListener('touchstart', e => {
+        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    c.addEventListener('touchmove', e => {
+        if (!lastTouch) return;
+        const dx = (e.touches[0].clientX - lastTouch.x) * 0.006;
+        const dy = (e.touches[0].clientY - lastTouch.y) * 0.006;
+        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        camTheta -= dx;
+        camPhi = Math.max(0.1, Math.min(Math.PI / 2 - 0.05, camPhi + dy));
+    }, { passive: true });
+}
+
+function updateCamera() {
+    if (state.cameraMode === 'orbit' || state.cameraMode === 'free') {
+        camera.position.set(
+            camTarget.x + camDist * Math.sin(camPhi) * Math.sin(camTheta),
+            camTarget.y + camDist * Math.cos(camPhi),
+            camTarget.z + camDist * Math.sin(camPhi) * Math.cos(camTheta)
+        );
+        camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
+    } else if (state.cameraMode === 'top') {
+        camera.position.set(0, 4.5, 0.001);
+        camera.lookAt(0, 0, 0);
+    } else if (state.cameraMode === 'follow') {
+        const bx = robot.x - Math.sin(robot.angle) * 0.5;
+        const bz = robot.z - Math.cos(robot.angle) * 0.5;
+        camera.position.set(bx, 0.4, bz);
+        camera.lookAt(robot.x, 0.05, robot.z);
+    }
+}
+
+// ─────────────────────────────────────────────
+// SENSOR COMPUTATION (FIXED)
+// ─────────────────────────────────────────────
+function getClosestTrackPoint(rx, rz) {
+    let minDist = Infinity, minIdx = 0;
+    for (let i = 0; i < trackPath.length; i++) {
+        const d = Math.hypot(trackPath[i].x - rx, trackPath[i].z - rz);
+        if (d < minDist) { minDist = d; minIdx = i; }
+    }
+    return { dist: minDist, idx: minIdx };
+}
+
+function computeSensors(rx, rz, angle, N, spacing) {
+    const halfW = (state.trackWidth / 400) * 1.1;
+    const spacing3 = spacing / 1000;
+    const forwardOffset = config.SENSOR_FORWARD_OFFSET;
+    const sArr = [];
+
+    for (let i = 0; i < N; i++) {
+        const ox = (i - (N - 1) / 2) * spacing3;
+        // Project sensor position in world coordinates
+        const sx = rx + Math.cos(angle + Math.PI / 2) * ox + Math.sin(angle) * forwardOffset;
+        const sz = rz - Math.sin(angle + Math.PI / 2) * ox + Math.cos(angle) * forwardOffset;
+
+        const { dist } = getClosestTrackPoint(sx, sz);
+        sArr.push(dist < halfW ? 1 : 0);
+    }
+    return sArr;
+}
+
+// ─────────────────────────────────────────────
+// PID CONTROLLER (FIXED)
+// ─────────────────────────────────────────────
+function computePID(sensors, dt) {
+    const N = sensors.length;
+    let sum = 0, cnt = 0;
+    const center = (N - 1) / 2;
+
+    for (let i = 0; i < N; i++) {
+        if (sensors[i]) {
+            sum += (center - i);
+            cnt++;
+        }
+    }
+
+    // If no sensor sees line, use last error direction with max magnitude
+    const error = cnt > 0 ? sum / cnt : (robot.pidLastError >= 0 ? (N - 1) / 2 : -(N - 1) / 2);
+
+    // Anti-windup for integral
+    robot.pidIntegral += error * dt;
+    robot.pidIntegral = Math.max(-5, Math.min(5, robot.pidIntegral));
+
+    const dtSafe = Math.max(dt, 0.001);
+    const derivative = (error - robot.pidLastError) / dtSafe;
+    robot.pidLastError = error;
+
+    const correction = robot.pid.kp * error + robot.pid.ki * robot.pidIntegral + robot.pid.kd * derivative;
+    robot.pidError = error;
+
+    return correction;
+}
+
+// ─────────────────────────────────────────────
+// SIMULATION STEP (FIXED)
+// ─────────────────────────────────────────────
+function simStep(dt) {
+    if (!state.running || state.paused) return;
+
+    if (state.slowMotion) dt *= 0.3;
+
+    // Clamp dt to prevent physics explosion
+    dt = Math.min(dt, 0.033);
+
+    // Read sensors
+    const N = robot.sensorCount;
+    robot.sensors = computeSensors(robot.x, robot.z, robot.angle, N, robot.sensorSpacing);
+
+    let correction = 0;
+
+    // Run user Arduino code or built-in PID
+    if (arduinoRunning && uploadedLoopFunction) {
+        try {
+            uploadedLoopFunction();
+        } catch (err) {
+            console.error('Arduino runtime error:', err);
+            serialLog('[ERR] ' + err.message + '\n');
+        }
+        correction = robot.angularVel;
+        robot.pidError = getLineError();
+    } else {
+        // Built-in PID controller
+        correction = computePID(robot.sensors, dt);
+
+        // Convert PID correction to motor speeds
+        const baseSpeed = robot.maxSpeed / 1000;
+        const correctionStrength = 0.055;
+
+        let lSpeed = baseSpeed - correction * correctionStrength;
+        let rSpeed = baseSpeed + correction * correctionStrength;
+
+        // Clamp motor speeds
+        lSpeed = Math.max(-baseSpeed * 1.5, Math.min(baseSpeed * 1.5, lSpeed));
+        rSpeed = Math.max(-baseSpeed * 1.5, Math.min(baseSpeed * 1.5, rSpeed));
+
+        // Apply friction
+        const effectiveSpeed = (Math.abs(lSpeed) + Math.abs(rSpeed)) / 2 * robot.friction;
+
+        // Differential drive kinematics
+        const avgSpeed = (lSpeed + rSpeed) / 2;
+        const angVel = (rSpeed - lSpeed) / robot.wheelBase;
+
+        robot.speed = effectiveSpeed;
+        robot.angularVel = angVel;
+
+        // PWM display values
+        const maxPWM = robot.maxSpeed;
+        robot.leftPWM = Math.round((lSpeed / (maxPWM / 1000)) * 127 + 128);
+        robot.rightPWM = Math.round((rSpeed / (maxPWM / 1000)) * 127 + 128);
+        robot.leftPWM = Math.max(-255, Math.min(255, robot.leftPWM));
+        robot.rightPWM = Math.max(-255, Math.min(255, robot.rightPWM));
+    }
+
+    // Update robot pose using differential drive model
+    const timeScale = 2.8;
+
+    robot.angle += robot.angularVel * dt * timeScale;
+
+    // Normalize angle
+    while (robot.angle > Math.PI) robot.angle -= Math.PI * 2;
+    while (robot.angle < -Math.PI) robot.angle += Math.PI * 2;
+
+    // Position update
+    const moveX = Math.sin(robot.angle) * robot.speed * dt * timeScale;
+    const moveZ = Math.cos(robot.angle) * robot.speed * dt * timeScale;
+    robot.x += moveX;
+    robot.z += moveZ;
+
+    // Track total distance
+    state.totalDistance += Math.hypot(moveX, moveZ);
+
+    // Wheel rotation animation
+    const visualLSpeed = robot.leftPWM / 255;
+    const visualRSpeed = robot.rightPWM / 255;
+    for (const w of wheelMeshes) {
+        w.rotation.y += (visualLSpeed + visualRSpeed) * dt * 12;
+    }
+
+    // Update sensor visuals
+    for (let i = 0; i < sensorGlows.length && i < robot.sensors.length; i++) {
+        const isActive = robot.sensors[i];
+        sensorGlows[i].material.opacity = isActive ? 0.7 : 0.1;
+        sensorGlows[i].material.color.setHex(isActive ? 0xff2200 : 0xffaa00);
+    }
+    for (let i = 0; i < sensorMeshes.length && i < robot.sensors.length; i++) {
+        const isActive = robot.sensors[i];
+        sensorMeshes[i].material.emissive.setHex(isActive ? 0xff1100 : 0x110000);
+        sensorMeshes[i].material.color.setHex(isActive ? 0xffffff : 0xffaa00);
+    }
+
+    // Lap detection
+    if (trackPath.length > 10) {
+        const { idx } = getClosestTrackPoint(robot.x, robot.z);
+        const lapFrac = idx / trackPath.length;
+
+        if (state.trackType !== 'spiral' && lapFrac > 0.96 && robot.t < 0.15) {
+            state.lap++;
+            const now = performance.now();
+            if (state.lapStartTime > 0) {
+                const lapTime = (now - state.lapStartTime) / 1000;
+                if (!state.bestLap || lapTime < state.bestLap) {
+                    state.bestLap = lapTime;
+                    document.getElementById('t-bestlap').textContent = state.bestLap.toFixed(2) + 's';
+                }
+                document.getElementById('t-laptime').textContent = lapTime.toFixed(2) + 's';
+            }
+            state.lapStartTime = performance.now();
+        }
+        robot.t = lapFrac;
+    }
+
+    // Update charts
+    chartData.error.push(robot.pidError);
+    chartData.error.shift();
+    chartData.speed.push(Math.abs(robot.speed) * 100);
+    chartData.speed.shift();
+    chartData.corr.push(correction);
+    chartData.corr.shift();
+}
+
+function updateRobotMesh() {
+    if (!robotMesh) return;
+    robotMesh.position.set(robot.x, robot.y, robot.z);
+    robotMesh.rotation.y = robot.angle;
+}
+
+// ─────────────────────────────────────────────
+// MINI CHART RENDERING
+// ─────────────────────────────────────────────
+function drawMiniChart(canvasId, data, color, minVal, maxVal) {
+    const c = document.getElementById(canvasId);
+    if (!c) return;
+
+    const pw = c.parentElement.clientWidth - 8;
+    c.width = pw;
+    c.height = 50;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, pw, 50);
+
+    const range = maxVal - minVal || 1;
+
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 4;
+
+    for (let i = 0; i < data.length; i++) {
+        const x = (i / (data.length - 1)) * pw;
+        const y = 50 - ((data[i] - minVal) / range) * 44 - 3;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Zero line
+    if (minVal < 0 && maxVal > 0) {
+        const zy = 50 - ((0 - minVal) / range) * 44 - 3;
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1;
+        ctx.shadowBlur = 0;
+        ctx.moveTo(0, zy);
+        ctx.lineTo(pw, zy);
+        ctx.stroke();
+    }
+}
+
+// ─────────────────────────────────────────────
+// UI UPDATES
+// ─────────────────────────────────────────────
+function updateTelemetry() {
+    document.getElementById('t-speed').textContent = (Math.abs(robot.speed) * 100).toFixed(2) + ' cm/s';
+
+    let headingDeg = (robot.angle * 180 / Math.PI) % 360;
+    if (headingDeg < 0) headingDeg += 360;
+    document.getElementById('t-heading').textContent = headingDeg.toFixed(1) + '°';
+
+    document.getElementById('t-error').textContent = robot.pidError.toFixed(3);
+    document.getElementById('t-lpwm').textContent = robot.leftPWM + '';
+    document.getElementById('t-rpwm').textContent = robot.rightPWM + '';
+    document.getElementById('t-lap').textContent = state.lap + '';
+    document.getElementById('t-dist').textContent = state.totalDistance.toFixed(2) + ' m';
+
+    // Motor bars
+    const lp = Math.max(0, Math.min(100, Math.abs(robot.leftPWM) / 255 * 100));
+    const rp = Math.max(0, Math.min(100, Math.abs(robot.rightPWM) / 255 * 100));
+    document.getElementById('bar-l').style.width = lp.toFixed(0) + '%';
+    document.getElementById('bar-r').style.width = rp.toFixed(0) + '%';
+    document.getElementById('t-lv').textContent = lp.toFixed(0) + '%';
+    document.getElementById('t-rv').textContent = rp.toFixed(0) + '%';
+
+    // Sensor error bar
+    const maxErr = (robot.sensorCount - 1) / 2;
+    const errPct = 50 + (maxErr ? (robot.pidError / maxErr) * 50 : 0);
+    document.getElementById('bar-error').style.width = Math.max(0, Math.min(100, errPct)) + '%';
+    document.getElementById('t-cerror').textContent = robot.pidError.toFixed(2);
+
+    // Binary sensor display
+    const binStr = '[ ' + robot.sensors.map(s => s || 0).join(' ') + ' ]';
+    document.getElementById('sensor-binary').textContent = binStr;
+}
+
+function updateSensorDisplay() {
+    const cont = document.getElementById('sensor-display');
+    cont.innerHTML = '';
+    for (let i = 0; i < robot.sensorCount; i++) {
+        const d = document.createElement('div');
+        d.className = 'sensor-dot' + (robot.sensors[i] ? ' active' : '');
+        d.textContent = i + 1;
+        d.id = 'sdot-' + i;
+        cont.appendChild(d);
+    }
+}
+
+function refreshSensorDots() {
+    for (let i = 0; i < robot.sensorCount; i++) {
+        const d = document.getElementById('sdot-' + i);
+        if (d) d.className = 'sensor-dot' + (robot.sensors[i] ? ' active' : '');
+    }
+}
+
+// ─────────────────────────────────────────────
+// MAIN LOOP
+// ─────────────────────────────────────────────
+let frameCount = 0, fpsTimer = 0, lastTs = 0;
+
+function mainLoop(ts) {
+    requestAnimationFrame(mainLoop);
+
+    const dt = Math.min((ts - lastTs) / 1000, 0.05);
+    lastTs = ts;
+
+    // FPS counter
+    frameCount++;
+    fpsTimer += dt;
+    if (fpsTimer > 0.5) {
+        document.getElementById('fps-display').textContent = 'FPS: ' + (frameCount / fpsTimer).toFixed(0);
+        frameCount = 0;
+        fpsTimer = 0;
+    }
+
+    simStep(dt);
+    updateRobotMesh();
+    updateCamera();
+
+    if (state.running && !state.paused) {
+        updateTelemetry();
+        refreshSensorDots();
+        drawMiniChart('chart-error', chartData.error, '#00d4ff', -4, 4);
+        drawMiniChart('chart-speed', chartData.speed, '#00ff88', 0, 30);
+        drawMiniChart('chart-corr', chartData.corr, '#aa44ff', -5, 5);
+    }
+
+    renderer.render(scene, camera);
+}
+
+// ─────────────────────────────────────────────
+// CONTROL FUNCTIONS
+// ─────────────────────────────────────────────
+function toggleRun() {
+    if (!state.running) {
+        state.running = true;
+        state.paused = false;
+        document.getElementById('btn-run').classList.add('active');
+        document.getElementById('btn-pause').classList.remove('active');
+        document.getElementById('status-pill').className = 'status-pill pill-running';
+        document.getElementById('status-pill').textContent = 'RUNNING';
+        state.lapStartTime = performance.now();
+    }
+}
+
+function togglePause() {
+    if (!state.running) return;
+    state.paused = !state.paused;
+    document.getElementById('btn-pause').classList.toggle('active', state.paused);
+    document.getElementById('status-pill').className = 'status-pill ' + (state.paused ? 'pill-paused' : 'pill-running');
+    document.getElementById('status-pill').textContent = state.paused ? 'PAUSED' : 'RUNNING';
+}
+
+function resetSim() {
+    state.running = false;
+    state.paused = false;
+    state.lap = 0;
+    state.totalDistance = 0;
+    state.bestLap = null;
+
+    robot.speed = 0;
+    robot.angularVel = 0;
+    robot.leftPWM = 0;
+    robot.rightPWM = 0;
+    robot.pidIntegral = 0;
+    robot.pidLastError = 0;
+    robot.pidError = 0;
+
+    const sp = trackPath[0] || { x: 0, z: 0 };
+    robot.x = sp.x;
+    robot.z = sp.z;
+    robot.y = 0.04;
+    robot.t = 0;
+
+    document.getElementById('btn-run').classList.remove('active');
+    document.getElementById('btn-pause').classList.remove('active');
+    document.getElementById('status-pill').className = 'status-pill pill-stopped';
+    document.getElementById('status-pill').textContent = 'STOPPED';
+    document.getElementById('t-laptime').textContent = '--:--';
+    document.getElementById('t-bestlap').textContent = '--:--';
+    document.getElementById('t-dist').textContent = '0.00 m';
+
+    if (trackPath.length > 1) {
+        const np = trackPath[1];
+        robot.angle = Math.atan2(np.x - sp.x, np.z - sp.z);
+    }
+
+    // Reset charts
+    chartData.error.fill(0);
+    chartData.speed.fill(0);
+    chartData.corr.fill(0);
+}
+
+function toggleSlow() {
+    state.slowMotion = !state.slowMotion;
+    document.getElementById('btn-slow').classList.toggle('active', state.slowMotion);
+    document.getElementById('btn-slow').textContent = state.slowMotion ? '0.3× SLOW' : '1.0× NORM';
+}
+
+function stepSim() {
+    if (!state.running) {
+        state.running = true;
+        state.paused = true;
+    }
+    state.paused = false;
+    simStep(0.016);
+    state.paused = true;
+    updateRobotMesh();
+    updateTelemetry();
+    refreshSensorDots();
+}
+
+function setCamera(mode) {
+    state.cameraMode = mode;
+    ['orbit', 'top', 'follow', 'free'].forEach(m => {
+        const el = document.getElementById('cam-' + m);
+        if (el) el.classList.toggle('active', m === mode);
+    });
+    if (mode === 'top') {
+        camera.position.set(0, 4.5, 0.001);
+        camera.lookAt(0, 0, 0);
+    }
+}
+
+function setTrack(type) {
+    state.trackType = type;
+    buildTrackMesh(type);
+    resetSim();
+    document.querySelectorAll('.track-btn').forEach(b => {
+        const btnId = b.id || '';
+        const txt = b.textContent.toLowerCase();
+        b.classList.toggle('active',
+            btnId === 'track-' + type ||
+            txt.includes(type.substring(0, 3)) ||
+            txt.includes(type === 'figure8' ? 'fig' : '')
+        );
+    });
+}
+
+function setTrackWidth(v) {
+    state.trackWidth = +v;
+    document.getElementById('v-twidth').textContent = v + 'px';
+    buildTrackMesh(state.trackType);
+}
+
+function updateConfig(key, v, vid, unit = '', fix = 0) {
+    robot[key] = fix > 0 ? parseFloat(v) : parseInt(v);
+    document.getElementById(vid).textContent = v + (unit || '');
+}
+
+function updateConfigF(key, v, vid, unit, fix) {
+    robot[key] = parseFloat(v);
+    document.getElementById(vid).textContent = parseFloat(v).toFixed(fix) + (unit || '');
+}
+
+function updateSensorCount(v) {
+    robot.sensorCount = parseInt(v);
+    document.getElementById('v-scount').textContent = v;
+    robot.sensors = Array(robot.sensorCount).fill(0);
+    buildSensorMeshes();
+    updateSensorDisplay();
+}
+
+function updatePID(k, v) {
+    const val = parseFloat(v) / 100;
+    robot.pid[k] = val;
+    document.getElementById('v-' + k).textContent = val.toFixed(2);
+}
+
+// ─────────────────────────────────────────────
+// KEYBOARD SHORTCUTS
+// ─────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+    // Don't capture when typing in editor
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+
+    switch(e.key.toLowerCase()) {
+        case ' ':
+            e.preventDefault();
+            if (state.running) togglePause();
+            else toggleRun();
+            break;
+        case 'r':
+            resetSim();
+            break;
+        case 's':
+            toggleSlow();
+            break;
+        case 't':
+            stepSim();
+            break;
+        case 'u':
+            uploadArduinoCode();
+            break;
+    }
+});
+
+// ─────────────────────────────────────────────
+// BOOT
+// ─────────────────────────────────────────────
+window.addEventListener('load', () => {
+    if (typeof THREE === 'undefined') {
+        document.getElementById('error-msg').style.display = 'block';
+        return;
+    }
+    initThree();
+});
+</script>
+</body>
+</html><!DOCTYPE HTML>
+
+<html>
+
+<head>
+  <title>Untitled</title>
+</head>
+
+<body>
+
+</body>
+
+</html>
